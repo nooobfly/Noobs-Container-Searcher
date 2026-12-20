@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23
+
+### Added
+- Added support for Minecraft 26.4 and 26.4.1 (Fabric and NeoForge), plus 26.4 snapshots 6 to 10, pre-releases 1 to 3, release candidates and 26.4.1 release candidates (Fabric).
+
 ## 1.22
 
 ### Fixed

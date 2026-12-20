@@ -36,7 +36,23 @@ public final class Bootstrap implements PreLaunchEntrypoint, ClientModInitialize
 		Map.entry("26.4-snapshot-2", "/impl/mc264a.jar"),
 		Map.entry("26.4-snapshot-3", "/impl/mc264a.jar"),
 		Map.entry("26.4-snapshot-4", "/impl/mc264a.jar"),
-		Map.entry("26.4-snapshot-5", "/impl/mc264b.jar")
+		Map.entry("26.4-snapshot-5", "/impl/mc264b.jar"),
+		Map.entry("26.4-snapshot-6", "/impl/mc264c.jar"),
+		Map.entry("26.4-snapshot-7", "/impl/mc264.jar"),
+		Map.entry("26.4-snapshot-8", "/impl/mc264.jar"),
+		Map.entry("26.4-snapshot-9", "/impl/mc264.jar"),
+		Map.entry("26.4-snapshot-10", "/impl/mc264.jar"),
+		Map.entry("26.4-pre-1", "/impl/mc264.jar"),
+		Map.entry("26.4-pre-2", "/impl/mc264.jar"),
+		Map.entry("26.4-pre-3", "/impl/mc264.jar"),
+		Map.entry("26.4-rc-1", "/impl/mc264.jar"),
+		Map.entry("26.4-rc-2", "/impl/mc264.jar"),
+		Map.entry("26.4", "/impl/mc264.jar"),
+		Map.entry("26.4.1-rc-1", "/impl/mc2641.jar"),
+		Map.entry("26.4.1-rc-2", "/impl/mc2641.jar"),
+		Map.entry("26.4.1-rc-3", "/impl/mc2641.jar"),
+		Map.entry("26.4.1-rc-4", "/impl/mc2641.jar"),
+		Map.entry("26.4.1", "/impl/mc2641.jar")
 	);
 
 	private static ClassLoader targetClassLoader;

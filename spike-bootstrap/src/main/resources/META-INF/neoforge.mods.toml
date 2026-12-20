@@ -37,6 +37,12 @@ config = "noobs_container_searcher.nf_v26_2.mixins.json"
 [[mixins]]
 config = "noobs_container_searcher.nf_v26_3.mixins.json"
 
+[[mixins]]
+config = "noobs_container_searcher.nf_v26_4.mixins.json"
+
+[[mixins]]
+config = "noobs_container_searcher.nf_v26_4_1.mixins.json"
+
 [[dependencies.noobs_container_searcher]]
 modId = "neoforge"
 type = "required"

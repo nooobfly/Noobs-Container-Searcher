@@ -55,7 +55,7 @@ processResources {
 // that NeoForgeMixinGate switches on only for the matching game version.
 def neoForgeSlots = [
 	mc1211: "v1_21_1", mc1214: "v1_21_4", mc1218: "v1_21_8", mc1210: "v1_21_10", mc121: "v1_21_11",
-	mc261: "v26_1", mc2612: "v26_1_2", mc262: "v26_2", mc263: "v26_3"
+	mc261: "v26_1", mc2612: "v26_1_2", mc262: "v26_2", mc263: "v26_3", mc264: "v26_4", mc2641: "v26_4_1"
 ]
 def relocatedDir = layout.buildDirectory.dir("neoforge-relocated")
 
@@ -119,7 +119,7 @@ tasks.named("jar") {
 
 // Tek jar dokuz Minecraft sürümünü ve Fabric + NeoForge'u birden destekliyor; Modrinth/CurseForge'a
 // tek dosya, tüm sürümler birden etiketlenerek yüklenir.
-def supportedGameVersions = ["1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.1.2", "26.2", "26.3", "26.4-snapshot-1", "26.4-snapshot-2", "26.4-snapshot-3", "26.4-snapshot-4", "26.4-snapshot-5"]
+def supportedGameVersions = ["1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.1.2", "26.2", "26.3", "26.4-snapshot-1", "26.4-snapshot-2", "26.4-snapshot-3", "26.4-snapshot-4", "26.4-snapshot-5", "26.4-snapshot-6", "26.4-snapshot-7", "26.4-snapshot-8", "26.4-snapshot-9", "26.4-snapshot-10", "26.4-pre-1", "26.4-pre-2", "26.4-pre-3", "26.4-rc-1", "26.4-rc-2", "26.4", "26.4.1-rc-1", "26.4.1-rc-2", "26.4.1-rc-3", "26.4.1-rc-4", "26.4.1"]
 def releaseNotesFile = file("../release-notes.md")
 def releaseNotes = providers.provider {
 	releaseNotesFile.exists() ? releaseNotesFile.getText("UTF-8") : "No changelog provided."

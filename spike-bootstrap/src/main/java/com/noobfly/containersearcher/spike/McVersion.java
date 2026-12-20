@@ -10,16 +10,18 @@ import java.util.regex.Pattern;
 // so it works without touching any loader API (those differ between NeoForge builds).
 final class McVersion {
 	// minecraft version -> package tag the NeoForge classes were relocated to
-	static final Map<String, String> TAGS = Map.of(
-		"1.21.1", "v1_21_1",
-		"1.21.4", "v1_21_4",
-		"1.21.8", "v1_21_8",
-		"1.21.10", "v1_21_10",
-		"1.21.11", "v1_21_11",
-		"26.1", "v26_1",
-		"26.1.2", "v26_1_2",
-		"26.2", "v26_2",
-		"26.3", "v26_3"
+	static final Map<String, String> TAGS = Map.ofEntries(
+		Map.entry("1.21.1", "v1_21_1"),
+		Map.entry("1.21.4", "v1_21_4"),
+		Map.entry("1.21.8", "v1_21_8"),
+		Map.entry("1.21.10", "v1_21_10"),
+		Map.entry("1.21.11", "v1_21_11"),
+		Map.entry("26.1", "v26_1"),
+		Map.entry("26.1.2", "v26_1_2"),
+		Map.entry("26.2", "v26_2"),
+		Map.entry("26.3", "v26_3"),
+		Map.entry("26.4", "v26_4"),
+		Map.entry("26.4.1", "v26_4_1")
 	);
 
 	private static final Pattern ID = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"");
