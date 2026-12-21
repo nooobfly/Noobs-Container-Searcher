@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24
+
+### Fixed
+- Fixed renamed chests and other custom-named containers not being saved when opened. Thanks to its_markis for reporting this bug!
+
 ## 1.23
 
 ### Added

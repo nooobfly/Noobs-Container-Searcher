@@ -25,7 +25,11 @@ import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.DispenserMenu;
+import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.BlockAttachedEntity;
@@ -35,8 +39,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -430,23 +438,60 @@ public final class ContainerSearcherClient {
 		AbstractContainerScreen<?> screen,
 		AbstractContainerMenu menu,
 		BlockPos primaryPos,
-		BlockPos secondaryPos
+		BlockPos secondaryPos,
+		boolean allowCustomName
 	) {
 		return isContainerBlock(client.level, primaryPos)
+			&& matchesMenuType(client.level.getBlockState(primaryPos), menu)
 			&& matchesContainerSize(client, menu, primaryPos, secondaryPos)
-			&& matchesContainerTitle(client, screen, primaryPos);
+			&& matchesContainerTitle(client, screen, primaryPos, allowCustomName);
 	}
 
-	private static boolean matchesContainerTitle(Minecraft client, AbstractContainerScreen<?> screen, BlockPos pos) {
+	private static boolean matchesMenuType(BlockState state, AbstractContainerMenu menu) {
+		var block = state.getBlock();
+		if (block instanceof ChestBlock || block instanceof BarrelBlock || block instanceof EnderChestBlock) {
+			return menu instanceof ChestMenu;
+		}
+		if (block instanceof ShulkerBoxBlock) {
+			return menu instanceof ShulkerBoxMenu;
+		}
+		if (block instanceof HopperBlock) {
+			return menu instanceof HopperMenu;
+		}
+		if (block instanceof DispenserBlock) {
+			return menu instanceof DispenserMenu;
+		}
+		return true;
+	}
+
+	private static boolean matchesContainerTitle(
+		Minecraft client,
+		AbstractContainerScreen<?> screen,
+		BlockPos pos,
+		boolean allowCustomName
+	) {
 		BlockState state = client.level.getBlockState(pos);
+		Component title = screen.getTitle();
 		if (state.getBlock() instanceof EnderChestBlock) {
-			return Component.translatable("container.enderchest").getString().equals(screen.getTitle().getString());
+			return Component.translatable("container.enderchest").getString().equals(title.getString());
 		}
 		MenuProvider provider = state.getMenuProvider(client.level, pos);
 		if (provider == null) {
 			return true;
 		}
-		return provider.getDisplayName().getString().equals(screen.getTitle().getString());
+		if (provider.getDisplayName().getString().equals(title.getString())) {
+			return true;
+		}
+		// BaseContainerBlockEntity doesn't sync anvil custom names to clients, so accept plain unstyled names when clicked
+		return allowCustomName && isPlainCustomName(title);
+	}
+
+	private static boolean isPlainCustomName(Component title) {
+		if (title == null || !title.getStyle().isEmpty() || !title.getSiblings().isEmpty()) {
+			return false;
+		}
+		String text = title.getString();
+		return !text.isBlank() && text.length() <= 50 && text.indexOf('\u00a7') < 0;
 	}
 
 	private static int containerSize(Minecraft client, BlockPos pos) {
@@ -495,20 +540,20 @@ public final class ContainerSearcherClient {
 		long now = System.currentTimeMillis();
 		// server swapped in another menu while we thought a real chest was open
 		if (openContainerPos != null && menu.containerId != lastCapturedContainerId
-			&& !isRealContainerMenu(client, screen, menu, openContainerPos, openDuplicatePos)) {
+			&& !isRealContainerMenu(client, screen, menu, openContainerPos, openDuplicatePos, true)) {
 			openContainerPos = null;
 			openDuplicatePos = null;
 			return;
 		}
 		if (openContainerPos == null && pendingContainerPos != null && now <= pendingContainerExpiresAt
-			&& isRealContainerMenu(client, screen, menu, pendingContainerPos, pendingDuplicatePos)) {
+			&& isRealContainerMenu(client, screen, menu, pendingContainerPos, pendingDuplicatePos, true)) {
 			openContainerPos = pendingContainerPos;
 			openDuplicatePos = pendingDuplicatePos;
 			pendingContainerPos = null;
 			pendingDuplicatePos = null;
 		}
 		if (openContainerPos == null && lookedContainerPos != null && now <= lookedContainerExpiresAt) {
-			if (!isRealContainerMenu(client, screen, menu, lookedContainerPos, lookedDuplicatePos)) {
+			if (!isRealContainerMenu(client, screen, menu, lookedContainerPos, lookedDuplicatePos, false)) {
 				return;
 			}
 			openContainerPos = lookedContainerPos;
