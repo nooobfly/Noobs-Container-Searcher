@@ -6,11 +6,13 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 
 import java.nio.file.Path;
 
@@ -43,6 +45,12 @@ public final class Platform {
 
 	public static void registerEvents(ContainerSearcherClient client) {
 		com.noobfly.containersearcher.Analytics.start();
+		var early = Event.DEFAULT_PHASE.withPath("noobs_container_searcher/observe");
+		UseBlockCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
+		UseBlockCallback.EVENT.register(early, (player, world, hand, hitResult) -> {
+			client.observeContainerClick(world, hitResult);
+			return InteractionResult.PASS;
+		});
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> client.onUseBlock(world, hitResult));
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) ->
 			client.onUseEntity(player, world, entity));

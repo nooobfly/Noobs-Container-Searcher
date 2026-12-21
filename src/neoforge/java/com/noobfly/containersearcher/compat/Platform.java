@@ -5,6 +5,7 @@ import com.noobfly.containersearcher.SearchController;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -59,6 +60,8 @@ public final class Platform {
 
 	public static void registerEvents(ContainerSearcherClient client) {
 		com.noobfly.containersearcher.Analytics.start();
+		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, (PlayerInteractEvent.RightClickBlock event) ->
+			client.observeContainerClick(event.getLevel(), event.getHitVec()));
 		NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) -> {
 			if (!event.getLevel().isClientSide()) {
 				return;

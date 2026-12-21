@@ -47,6 +47,8 @@ import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.LidBlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -112,11 +114,17 @@ public final class ContainerSearcherClient {
 		if (LIBRARIAN_REROLL.handleBlockUse(hitResult)) {
 			return InteractionResult.SUCCESS;
 		}
+		return InteractionResult.PASS;
+	}
+
+	public void observeContainerClick(Level world, BlockHitResult hitResult) {
+		if (!world.isClientSide() || ServerRules.modDisabled()) {
+			return;
+		}
 		BlockPos clickedPos = hitResult.getBlockPos().immutable();
 		if (isContainerBlock(world, clickedPos)) {
 			markPendingContainer(world, clickedPos);
 		}
-		return InteractionResult.PASS;
 	}
 
 	// right-click on an entity (item frames, villagers...)
@@ -445,7 +453,7 @@ public final class ContainerSearcherClient {
 		return isContainerBlock(client.level, primaryPos)
 			&& matchesMenuType(client.level.getBlockState(primaryPos), menu)
 			&& matchesContainerSize(client, menu, primaryPos, secondaryPos)
-			&& matchesContainerTitle(client, screen, primaryPos, allowCustomName);
+			&& matchesContainerTitle(client, screen, primaryPos, secondaryPos, allowCustomName);
 	}
 
 	private static boolean matchesMenuType(BlockState state, AbstractContainerMenu menu) {
@@ -468,23 +476,55 @@ public final class ContainerSearcherClient {
 	private static boolean matchesContainerTitle(
 		Minecraft client,
 		AbstractContainerScreen<?> screen,
-		BlockPos pos,
+		BlockPos primaryPos,
+		BlockPos secondaryPos,
 		boolean allowCustomName
 	) {
-		BlockState state = client.level.getBlockState(pos);
-		Component title = screen.getTitle();
-		if (state.getBlock() instanceof EnderChestBlock) {
-			return Component.translatable("container.enderchest").getString().equals(title.getString());
+		BlockState state = client.level.getBlockState(primaryPos);
+		// A real opening animation can arrive a few ticks after the menu.
+		if (openContainerPos == null && isPhysicallyOpen(client.level, primaryPos, secondaryPos)) {
+			return true;
 		}
-		MenuProvider provider = state.getMenuProvider(client.level, pos);
+		Component title = screen.getTitle();
+		if (title == null || title.getString().isBlank()) {
+			return false;
+		}
+		String titleText = title.getString();
+		if (state.getBlock() instanceof EnderChestBlock) {
+			return Component.translatable("container.enderchest").getString().equals(titleText);
+		}
+		MenuProvider provider = state.getMenuProvider(client.level, primaryPos);
 		if (provider == null) {
 			return true;
 		}
-		if (provider.getDisplayName().getString().equals(title.getString())) {
+		Component displayName = provider.getDisplayName();
+		if (displayName != null && titleText.equals(displayName.getString())) {
 			return true;
 		}
 		// BaseContainerBlockEntity doesn't sync anvil custom names to clients, so accept plain unstyled names when clicked
 		return allowCustomName && isPlainCustomName(title);
+	}
+
+	private static boolean isPhysicallyOpen(ClientLevel level, BlockPos primaryPos, BlockPos secondaryPos) {
+		return isBlockOpen(level, primaryPos) || (secondaryPos != null && isBlockOpen(level, secondaryPos));
+	}
+
+	private static boolean isBlockOpen(ClientLevel level, BlockPos pos) {
+		if (level == null || pos == null || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		if (state.getBlock() instanceof BarrelBlock && state.hasProperty(BarrelBlock.OPEN)) {
+			return state.getValue(BarrelBlock.OPEN);
+		}
+		BlockEntity blockEntity = level.getBlockEntity(pos);
+		if (blockEntity instanceof LidBlockEntity lid) {
+			return lid.getOpenNess(1.0F) > 0.0F;
+		}
+		if (blockEntity instanceof ShulkerBoxBlockEntity box) {
+			return box.getProgress(1.0F) > 0.0F;
+		}
+		return false;
 	}
 
 	private static boolean isPlainCustomName(Component title) {
@@ -550,6 +590,8 @@ public final class ContainerSearcherClient {
 			&& isRealContainerMenu(client, screen, menu, pendingContainerPos, pendingDuplicatePos, true)) {
 			openContainerPos = pendingContainerPos;
 			openDuplicatePos = pendingDuplicatePos;
+			lookedContainerPos = null;
+			lookedDuplicatePos = null;
 			pendingContainerPos = null;
 			pendingDuplicatePos = null;
 		}

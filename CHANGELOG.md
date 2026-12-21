@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25
+
+### Fixed
+- Fixed a case reported on Origin Realms where opened chests were missing from search results. Chests, barrels and shulker boxes can now be recognized by their opening animation or open state even when a server uses custom fonts, colored text or a blank title. Thanks to its_markis for the report!
+- Improved detection of container clicks when another mod handles the interaction first on Fabric or NeoForge.
+
 ## 1.24
 
 ### Fixed
