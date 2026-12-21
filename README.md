@@ -2,7 +2,7 @@
 
 Remembers every chest, barrel, furnace and villager trade you open. Search them from anywhere, and see what changed since your last visit. Basically an item finder.
 
-A client-side Fabric and NeoForge mod, nothing needs to be installed on the server. One jar works on Minecraft 1.21.1, 1.21.4, 1.21.8, 1.21.10, 1.21.11, 26.1, 26.1.2, 26.2 and 26.3.
+A client-side Fabric and NeoForge mod, nothing needs to be installed on the server. One jar works on Minecraft 1.21.1, 1.21.4, 1.21.8, 1.21.10, 1.21.11, 26.1, 26.1.2, 26.2, 26.3 and 26.4.
 
 The mod saves container contents locally when you open a physical container such as a chest, double chest, barrel, furnace, shulker box, or other storage block. It does not scan unopened containers, does not reveal hidden inventories, and only searches through data that your client has already seen.
 
