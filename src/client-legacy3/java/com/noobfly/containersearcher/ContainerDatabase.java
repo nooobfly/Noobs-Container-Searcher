@@ -156,6 +156,42 @@ public final class ContainerDatabase {
 		save();
 	}
 
+	// folds every "base#world" key back into the plain address, the newer copy of a container wins
+	public void mergeWorlds(String base) {
+		String prefix = base + "#";
+		List<Map.Entry<String, ContainerRecord>> moved = new ArrayList<>();
+		for (Map.Entry<String, ContainerRecord> entry : records.entrySet()) {
+			String server = entry.getValue().server;
+			if (server != null && server.startsWith(prefix)) {
+				moved.add(Map.entry(entry.getKey(), entry.getValue()));
+			}
+		}
+		if (moved.isEmpty()) {
+			return;
+		}
+		backup("before-merge");
+		for (Map.Entry<String, ContainerRecord> entry : moved) {
+			records.remove(entry.getKey());
+		}
+		for (Map.Entry<String, ContainerRecord> entry : moved) {
+			ContainerRecord record = entry.getValue();
+			record.server = base;
+			records.merge(key(record), record, (old, added) -> added.updatedAt > old.updatedAt ? added : old);
+		}
+		save();
+	}
+
+	private static void backup(String reason) {
+		if (!Files.exists(FILE)) {
+			return;
+		}
+		try {
+			Files.copy(FILE, FILE.resolveSibling(FILE.getFileName() + "." + reason + "-" + System.currentTimeMillis()));
+		} catch (IOException exception) {
+			ContainerSearcherClient.LOGGER.warn("Failed to back up container database", exception);
+		}
+	}
+
 	// every saved server/world key with its containers, in saved order
 	public java.util.Map<String, List<ContainerRecord>> allServers() {
 		java.util.Map<String, List<ContainerRecord>> grouped = new LinkedHashMap<>();

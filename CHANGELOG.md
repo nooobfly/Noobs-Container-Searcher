@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26
+
+### Fixed
+- Fixed saved containers seeming to disappear after a server updated to Minecraft 26.4 or newer. Data that was split between two entries for the same server is now merged automatically the next time you join, keeping the most recent copy of each container. A backup of your data is made before merging. Thanks to Gabmeister for reporting this bug!
+
 ## 1.25
 
 ### Fixed

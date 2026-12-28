@@ -906,6 +906,8 @@ public final class ContainerSearcherClient {
 			return lastKey;
 		}
 		String key = base;
+		// 26.4 servers no longer send the seed: newer clients have nothing to read, older ones get 0
+		boolean noWorldId = false;
 		try {
 			if (!zoomSeedLooked) {
 				zoomSeedLooked = true;
@@ -918,7 +920,12 @@ public final class ContainerSearcherClient {
 				}
 			}
 			if (zoomSeedField != null) {
-				key = base + "#" + Long.toHexString(zoomSeedField.getLong(client.level.getBiomeManager()));
+				long seed = zoomSeedField.getLong(client.level.getBiomeManager());
+				if (seed != 0L) {
+					key = base + "#" + Long.toHexString(seed);
+				} else {
+					noWorldId = true;
+				}
 			}
 		} catch (ReflectiveOperationException | RuntimeException exception) {
 			key = base;
@@ -926,21 +933,28 @@ public final class ContainerSearcherClient {
 		if (!key.equals(base) && MIGRATED.add(key)) {
 			// data saved before worlds were told apart goes to the first world that connects
 			DATABASE.rekey(base, key);
-			boolean moved = false;
-			for (ModSettings.Location loc : ModSettings.get().locations) {
-				if (base.equals(loc.server)) {
-					loc.server = key;
-					moved = true;
-				}
-			}
-			if (moved) {
-				ModSettings.get().locationChanged();
-			}
+			moveLocations(base::equals, key);
+		} else if (noWorldId && MIGRATED.add(base)) {
+			DATABASE.mergeWorlds(base);
+			moveLocations(server -> server != null && server.startsWith(base + "#"), base);
 		}
 		lastKeyLevel = client.level;
 		lastKeyBase = base;
 		lastKey = key;
 		return key;
+	}
+
+	private static void moveLocations(java.util.function.Predicate<String> from, String to) {
+		boolean moved = false;
+		for (ModSettings.Location loc : ModSettings.get().locations) {
+			if (from.test(loc.server)) {
+				loc.server = to;
+				moved = true;
+			}
+		}
+		if (moved) {
+			ModSettings.get().locationChanged();
+		}
 	}
 
 	static String serverKey(Minecraft client) {
