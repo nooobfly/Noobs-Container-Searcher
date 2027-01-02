@@ -37,6 +37,8 @@ public final class ModSettings {
 	public boolean trackChanges = true;
 	public boolean targetArrows = true;
 	public int highlightSeconds = 60;
+	// search distance filter, -1 = unlimited
+	public int maxDistance = -1;
 	// which result buttons show, at least one stays on
 	public boolean locateOneButton = true;
 	public boolean locateAllButton = true;
@@ -74,6 +76,13 @@ public final class ModSettings {
 	public void setHighlightSeconds(int seconds) {
 		highlightSeconds = Math.max(1, Math.min(3600, seconds));
 		save();
+	}
+
+	public void setMaxDistance(int distance) {
+		if (maxDistance != distance) {
+			maxDistance = distance;
+			save();
+		}
 	}
 
 	public static boolean locateFireworksEnabled() {

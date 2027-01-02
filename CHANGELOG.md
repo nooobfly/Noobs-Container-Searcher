@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.27
+
+### Fixed
+- Fixed the search distance resetting to unlimited every time the menu was closed. It is now saved with your other settings.
+- Fixed the Settings page overflowing the menu on many screen sizes. The page now scrolls, and long descriptions wrap onto new lines instead of being cut off.
+- Fixed the container type title overlapping the Include/Exclude buttons in some languages.
+- Fixed the librarian reroll requirements being cut off. Thanks to breadinmycan for reporting these bugs!
+
 ## 1.26
 
 ### Fixed

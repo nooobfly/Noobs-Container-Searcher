@@ -167,7 +167,8 @@ public final class ContainerSearchScreen extends CompatScreen {
 	private String selectedFilter;
 	private String selectedFilterLabel = "";
 	private final Set<String> selectedContainerTypeKeys = new LinkedHashSet<>();
-	private int maxDistance = UNLIMITED_DISTANCE;
+	private int maxDistance = ModSettings.get().maxDistance;
+	private double settingsScroll;
 	private int resultContainerCount;
 	private double resultScroll;
 	private double filterScroll;
@@ -261,9 +262,7 @@ public final class ContainerSearchScreen extends CompatScreen {
 			}
 			int number = Integer.parseInt(value);
 			if (numberEdit == NumberEdit.DISTANCE) {
-				maxDistance = Math.max(1, Math.min(MAX_CUSTOM_DISTANCE, number));
-				resultScroll = 0;
-				rebuild();
+				setMaxDistance(Math.max(1, Math.min(MAX_CUSTOM_DISTANCE, number)));
 			} else if (numberEdit == NumberEdit.DURATION) {
 				ModSettings.get().setHighlightSeconds(Math.max(1, Math.min(MAX_DURATION_SECONDS, number)));
 			}
@@ -526,7 +525,14 @@ public final class ContainerSearchScreen extends CompatScreen {
 		}
 		// the empty notice needs its own row, otherwise it sits on the footer divider
 		int typesAreaH = types.isEmpty() ? 12 : Math.min(flowChips(g, types, x, 0, colW, false), 54);
-		int typesTitleY = by + bh - typesAreaH - 14;
+		String typesTitle = Component.translatable("screen.noobs_container_searcher.container_types").getString().toUpperCase(Locale.ROOT);
+		String excludeLabel = Component.translatable("screen.noobs_container_searcher.mode_exclude").getString();
+		String includeLabel = Component.translatable("screen.noobs_container_searcher.mode_include").getString();
+		int excludeW = font.width(excludeLabel) + 8;
+		int includeW = font.width(includeLabel) + 8;
+		boolean modeBelow = font.width(typesTitle) + includeW + excludeW + 8 > colW;
+		int modeRow = modeBelow ? 14 : 0;
+		int typesTitleY = by + bh - typesAreaH - 14 - modeRow;
 
 		caption(g, "screen.noobs_container_searcher.enchantments", x, y);
 		y += 12;
@@ -534,14 +540,11 @@ public final class ContainerSearchScreen extends CompatScreen {
 		renderEnchantmentList(g, x, y, colW, listH);
 
 		caption(g, "screen.noobs_container_searcher.container_types", x, typesTitleY);
-		String excludeLabel = Component.translatable("screen.noobs_container_searcher.mode_exclude").getString();
-		String includeLabel = Component.translatable("screen.noobs_container_searcher.mode_include").getString();
-		int excludeW = font.width(excludeLabel) + 8;
-		int includeW = font.width(includeLabel) + 8;
-		int modeX = x + colW - excludeW - includeW - 2;
-		tag(g, modeX, typesTitleY - 3, includeLabel, excludeMode ? TEXT_MUTED : TEXT_PRIMARY, excludeMode ? SURFACE : ACCENT_BG, 12, () -> excludeMode = false);
-		tag(g, modeX + includeW + 2, typesTitleY - 3, excludeLabel, excludeMode ? DANGER_HOVER : TEXT_MUTED, excludeMode ? DANGER_BG : SURFACE, 12, () -> excludeMode = true);
-		int chipsY = typesTitleY + 12;
+		int modeX = modeBelow ? x : x + colW - excludeW - includeW - 2;
+		int modeY = modeBelow ? typesTitleY + 11 : typesTitleY - 3;
+		tag(g, modeX, modeY, includeLabel, excludeMode ? TEXT_MUTED : TEXT_PRIMARY, excludeMode ? SURFACE : ACCENT_BG, 12, () -> excludeMode = false);
+		tag(g, modeX + includeW + 2, modeY, excludeLabel, excludeMode ? DANGER_HOVER : TEXT_MUTED, excludeMode ? DANGER_BG : SURFACE, 12, () -> excludeMode = true);
+		int chipsY = typesTitleY + 12 + modeRow;
 		if (types.isEmpty()) {
 			g.text(font, Component.translatable("screen.noobs_container_searcher.no_container_types"), x + 2, chipsY + 3, TEXT_MUTED);
 			return;
@@ -965,9 +968,7 @@ public final class ContainerSearchScreen extends CompatScreen {
 			card(g, cx, y, cw, 20, active ? ACCENT : hover ? SURFACE_HI : SURFACE, active ? ACCENT_HOVER : BORDER);
 			g.centeredText(font, Component.literal(text), cx + cw / 2, y + 6, active ? TEXT_PRIMARY : TEXT_SECONDARY);
 			hit(cx, y, cw, 20, () -> {
-				maxDistance = preset;
-				resultScroll = 0;
-				rebuild();
+				setMaxDistance(preset);
 			});
 			cx -= 3;
 		}
@@ -1016,10 +1017,15 @@ public final class ContainerSearchScreen extends CompatScreen {
 		double ratio = Math.max(0, Math.min(1, (mouseX - sliderX) / sliderWidth));
 		int newDistance = ratio >= 0.97D ? UNLIMITED_DISTANCE : Math.max(25, (int) Math.round(ratio * MAX_DISTANCE / 25.0D) * 25);
 		if (newDistance != maxDistance) {
-			maxDistance = newDistance;
-			resultScroll = 0;
-			rebuild();
+			setMaxDistance(newDistance);
 		}
+	}
+
+	private void setMaxDistance(int distance) {
+		maxDistance = distance;
+		ModSettings.get().setMaxDistance(distance);
+		resultScroll = 0;
+		rebuild();
 	}
 
 	private void renderDisabledNotice(Gfx g, int bx, int by, int bw, int bh, int footerY, boolean wholeMod) {
@@ -1185,8 +1191,7 @@ public final class ContainerSearchScreen extends CompatScreen {
 
 	private int requirement(Gfx g, int x, int y, int w, String key, boolean ok) {
 		icon(g, ok ? ICON_CHECK : ICON_X, x, y + 1, ok ? SUCCESS : DANGER);
-		g.text(font, trim(Component.translatable(key).getString(), w - 12), x + 11, y, TEXT_SECONDARY);
-		return y + 12;
+		return wrapped(g, Component.translatable(key).getString(), x + 11, y, w - 12, TEXT_SECONDARY) + 2;
 	}
 
 	private boolean hotbarHas(Item item) {
@@ -1657,55 +1662,102 @@ public final class ContainerSearchScreen extends CompatScreen {
 			return;
 		}
 		footer(g, footerY, Component.translatable("screen.noobs_container_searcher.footer_settings").getString(), "");
-		int cw = Math.min(640, bw);
+		int cw = Math.min(760, bw - 8);
+		int firstHit = hits.size();
+		g.enableScissor(bx, by, bx + bw, by + bh);
+		int top = by + 4 - (int) settingsScroll;
+		int y = top;
 
-		card(g, bx, by + 4, cw, 72, SURFACE, BORDER);
-		g.text(font, Component.translatable("screen.noobs_container_searcher.settings_distance_title").withStyle(ChatFormatting.BOLD), bx + 14, by + 14, TEXT_PRIMARY);
-		g.text(font, trim(Component.translatable("screen.noobs_container_searcher.settings_distance_hint").getString(), cw - 28), bx + 14, by + 26, TEXT_MUTED);
-		renderDistanceRow(g, bx + 14, by + 46, cw - 28);
+		String distanceHint = Component.translatable("screen.noobs_container_searcher.settings_distance_hint").getString();
+		int extra = (wrap(distanceHint, cw - 28).size() - 1) * 10;
+		card(g, bx, y, cw, 72 + extra, SURFACE, BORDER);
+		g.text(font, Component.translatable("screen.noobs_container_searcher.settings_distance_title").withStyle(ChatFormatting.BOLD), bx + 14, y + 10, TEXT_PRIMARY);
+		wrapped(g, distanceHint, bx + 14, y + 22, cw - 28, TEXT_MUTED);
+		renderDistanceRow(g, bx + 14, y + 42 + extra, cw - 28);
+		y += 72 + extra + 8;
 
-		int yh = by + 4 + 72 + 8;
-		renderDurationCard(g, bx, yh, cw);
+		y += renderDurationCard(g, bx, y, cw) + 8;
 
-		// the toggles sit two per row so the whole page still fits
+		// the toggles sit two per row
 		int half = (cw - 8) / 2;
 		int rx = bx + half + 8;
-		int yd = yh + 52 + 8;
-		toggleCard(g, bx, yd, half, "screen.noobs_container_searcher.settings_item_display_title",
+		int h = Math.max(toggleHeight("screen.noobs_container_searcher.settings_item_display_hint", half),
+			toggleHeight("screen.noobs_container_searcher.locations_color_hint", half));
+		toggleCard(g, bx, y, half, h, "screen.noobs_container_searcher.settings_item_display_title",
 			"screen.noobs_container_searcher.settings_item_display_hint", ModSettings.itemDisplayEnabled(),
 			() -> ModSettings.get().setItemDisplay(!ModSettings.itemDisplayEnabled()));
-		toggleCard(g, rx, yd, half, "screen.noobs_container_searcher.locations_color_title",
+		toggleCard(g, rx, y, half, h, "screen.noobs_container_searcher.locations_color_title",
 			"screen.noobs_container_searcher.locations_color_hint", ModSettings.get().locationColors,
 			() -> ModSettings.get().setLocationColors(!ModSettings.get().locationColors));
+		y += h + 8;
 
-		int yt = yd + 38 + 8;
-		toggleCard(g, bx, yt, half, "screen.noobs_container_searcher.settings_changes_title",
+		h = Math.max(toggleHeight("screen.noobs_container_searcher.settings_changes_hint", half),
+			toggleHeight("screen.noobs_container_searcher.settings_arrows_hint", half));
+		toggleCard(g, bx, y, half, h, "screen.noobs_container_searcher.settings_changes_title",
 			"screen.noobs_container_searcher.settings_changes_hint", ModSettings.trackChangesEnabled(),
 			() -> ModSettings.get().setTrackChanges(!ModSettings.trackChangesEnabled()));
-		toggleCard(g, rx, yt, half, "screen.noobs_container_searcher.settings_arrows_title",
+		toggleCard(g, rx, y, half, h, "screen.noobs_container_searcher.settings_arrows_title",
 			"screen.noobs_container_searcher.settings_arrows_hint", ModSettings.targetArrowsEnabled(),
 			() -> ModSettings.get().setTargetArrows(!ModSettings.targetArrowsEnabled()));
+		y += h + 8;
 
-		int yl = yt + 38 + 8;
-		toggleCard(g, bx, yl, half, "screen.noobs_container_searcher.settings_locate_one_title",
+		h = Math.max(toggleHeight("screen.noobs_container_searcher.settings_locate_one_hint", half),
+			toggleHeight("screen.noobs_container_searcher.settings_locate_all_hint", half));
+		toggleCard(g, bx, y, half, h, "screen.noobs_container_searcher.settings_locate_one_title",
 			"screen.noobs_container_searcher.settings_locate_one_hint", ModSettings.locateOneEnabled(),
 			() -> ModSettings.get().toggleLocateOne());
-		toggleCard(g, rx, yl, half, "screen.noobs_container_searcher.settings_locate_all_title",
+		toggleCard(g, rx, y, half, h, "screen.noobs_container_searcher.settings_locate_all_title",
 			"screen.noobs_container_searcher.settings_locate_all_hint", ModSettings.locateAllEnabled(),
 			() -> ModSettings.get().toggleLocateAll());
+		y += h + 8;
 
-		int yf = yl + 38 + 8;
-		toggleCard(g, bx, yf, cw, "screen.noobs_container_searcher.settings_fireworks_title",
+		h = toggleHeight("screen.noobs_container_searcher.settings_fireworks_hint", cw);
+		toggleCard(g, bx, y, cw, h, "screen.noobs_container_searcher.settings_fireworks_title",
 			"screen.noobs_container_searcher.settings_fireworks_hint", ModSettings.locateFireworksEnabled(),
 			() -> ModSettings.get().toggleLocateFireworks());
+		y += h + 8;
 
-		int y2 = yf + 38 + 8;
-		card(g, bx, y2, cw, 62, SURFACE, BORDER);
+		y += renderDataCard(g, bx, y, cw) + 8;
+
+		boolean statsOn = Analytics.isEnabled();
+		String statsHint = Component.translatable("screen.noobs_container_searcher.settings_stats_hint").getString();
+		int statsH = 16 + wrap(statsHint, cw - 68).size() * 10;
+		card(g, bx, y, cw, statsH, SURFACE, BORDER);
+		wrapped(g, statsHint, bx + 14, y + 9, cw - 68, TEXT_MUTED);
+		int sx = bx + cw - 14 - 24;
+		int sy = y + (statsH - 10) / 2;
+		boolean statsHover = hovered(sx, sy, 24, 10);
+		rfill(g, sx, sy, 24, 10, statsOn ? (statsHover ? ACCENT_HOVER : ACCENT) : (statsHover ? BORDER_HI : BORDER), 1);
+		rfill(g, statsOn ? sx + 14 : sx + 2, sy + 2, 8, 6, TEXT_PRIMARY, 1);
+		hit(sx, sy, 24, 10, () -> Analytics.setEnabled(!Analytics.isEnabled()));
+		y += statsH + 8;
+
+		y += renderSupportCard(g, bx, y, cw);
+		g.disableScissor();
+
+		// scrolled-out parts must not stay clickable over the header or footer
+		List<Hit> added = new ArrayList<>(hits.subList(firstHit, hits.size()));
+		hits.subList(firstHit, hits.size()).clear();
+		for (Hit hit : added) {
+			hitClipped(hit.x, hit.y, hit.w, hit.h, bx, by, bw, bh, hit.action);
+		}
+
+		int content = y - top + 8;
+		settingsScroll = clampScroll(settingsScroll, content, bh);
+		if (content > bh) {
+			scrollbar(g, bx + bw - 3, by, bh, settingsScroll, content);
+		}
+		scrollArea(bx, by, bw, bh, amount -> {
+			closeNumberEdit();
+			settingsScroll = clampScroll(settingsScroll - amount * 24, content, bh);
+		});
+	}
+
+	private int renderDataCard(Gfx g, int x, int y, int w) {
 		Component clearTitle = Component.translatable("screen.noobs_container_searcher.clear_data_title").withStyle(ChatFormatting.BOLD);
 		if (viewingKey != null) {
 			clearTitle = clearTitle.copy().append(Component.literal("  " + serverDisplayName(viewingKey)).withStyle(ChatFormatting.RESET));
 		}
-		g.text(font, clearTitle, bx + 14, y2 + 9, TEXT_PRIMARY);
 		int items = 0;
 		for (ContainerRecord record : records) {
 			items += itemCount(record);
@@ -1715,49 +1767,48 @@ public final class ContainerSearchScreen extends CompatScreen {
 		}
 		String summary = Component.translatable("screen.noobs_container_searcher.settings_data_summary", records.size(), items).getString()
 			+ " | " + Component.translatable("screen.noobs_container_searcher.settings_data_size", formatBytes(dataBytes)).getString();
-		g.text(font, trim(summary, cw - 28), bx + 14, y2 + 21, TEXT_MUTED);
+		String irreversible = Component.translatable("screen.noobs_container_searcher.settings_irreversible").getString();
+		boolean sameLine = font.width(clearTitle) + font.width(irreversible) + 40 <= w;
 		String delete = Component.translatable("screen.noobs_container_searcher.clear_data").getString();
 		int dw = font.width(delete) + 28;
-		drawButton(g, bx + 14, y2 + 34, dw, 20, delete, DANGER, DANGER_HOVER, DANGER_DARK, true, null);
-		hit(bx + 14, y2 + 34, dw, 20, this::confirmClearData);
 		String others = Component.translatable("screen.noobs_container_searcher.servers_button").getString();
 		int ow = font.width(others) + 28;
-		drawButton(g, bx + 14 + dw + 8, y2 + 34, ow, 20, others, ACCENT, ACCENT_HOVER, ACCENT_DARK, true, null);
-		hit(bx + 14 + dw + 8, y2 + 34, ow, 20, this::openServersView);
-		String irreversible = Component.translatable("screen.noobs_container_searcher.settings_irreversible").getString();
-		g.text(font, irreversible, bx + cw - 14 - font.width(irreversible), y2 + 9, TEXT_MUTED);
+		int height = 51 + wrap(summary, w - 28).size() * 10 + (sameLine ? 0 : 11);
 
-		int y3 = y2 + 62 + 8;
-		if (y3 + 26 <= by + bh) {
-			boolean statsOn = Analytics.isEnabled();
-			card(g, bx, y3, cw, 26, SURFACE, BORDER);
-			g.text(font, trim(Component.translatable("screen.noobs_container_searcher.settings_stats_hint").getString(), cw - 28 - 40), bx + 14, y3 + 9, TEXT_MUTED);
-			int sx = bx + cw - 14 - 24;
-			int sy = y3 + 8;
-			boolean statsHover = hovered(sx, sy, 24, 10);
-			rfill(g, sx, sy, 24, 10, statsOn ? (statsHover ? ACCENT_HOVER : ACCENT) : (statsHover ? BORDER_HI : BORDER), 1);
-			rfill(g, statsOn ? sx + 14 : sx + 2, sy + 2, 8, 6, TEXT_PRIMARY, 1);
-			hit(sx, sy, 24, 10, () -> Analytics.setEnabled(!Analytics.isEnabled()));
+		card(g, x, y, w, height, SURFACE, BORDER);
+		g.text(font, clearTitle, x + 14, y + 9, TEXT_PRIMARY);
+		int ty = y + 21;
+		if (sameLine) {
+			g.text(font, irreversible, x + w - 14 - font.width(irreversible), y + 9, TEXT_MUTED);
+		} else {
+			g.text(font, irreversible, x + 14, ty, TEXT_MUTED);
+			ty += 11;
 		}
-
-		int y4 = y3 + 26 + 8;
-		if (y4 + 38 <= by + bh) {
-			renderSupportCard(g, bx, y4, cw);
-		}
+		int buttonY = wrapped(g, summary, x + 14, ty, w - 28, TEXT_MUTED) + 2;
+		drawButton(g, x + 14, buttonY, dw, 20, delete, DANGER, DANGER_HOVER, DANGER_DARK, true, null);
+		hit(x + 14, buttonY, dw, 20, this::confirmClearData);
+		drawButton(g, x + 14 + dw + 8, buttonY, ow, 20, others, ACCENT, ACCENT_HOVER, ACCENT_DARK, true, null);
+		hit(x + 14 + dw + 8, buttonY, ow, 20, this::openServersView);
+		return height;
 	}
 
-	private void renderSupportCard(Gfx g, int x, int y, int w) {
-		card(g, x, y, w, 38, SURFACE, BORDER);
-		g.text(font, Component.translatable("screen.noobs_container_searcher.support_title").withStyle(ChatFormatting.BOLD), x + 14, y + 8, TEXT_PRIMARY);
-		g.text(font, trim(Component.translatable("screen.noobs_container_searcher.support_hint").getString(), w - 28 - 120), x + 14, y + 21, TEXT_MUTED);
+	private int renderSupportCard(Gfx g, int x, int y, int w) {
 		String label = Component.translatable("screen.noobs_container_searcher.discord_button").getString();
 		int bw = 16 + font.width(label) + 22;
 		int bx = x + w - 14 - bw;
-		boolean hover = hovered(bx, y + 9, bw, 20);
-		card(g, bx, y + 9, bw, 20, hover ? SURFACE_HI : SURFACE, hover ? DISCORD_HOVER : BORDER_HI);
-		g.icon("icon_discord", bx + 6, y + 11, 16);
-		g.text(font, label, bx + 26, y + 15, hover ? TEXT_PRIMARY : TEXT_SECONDARY);
-		hit(bx, y + 9, bw, 20, this::openDiscord);
+		String hint = Component.translatable("screen.noobs_container_searcher.support_hint").getString();
+		int textW = w - 36 - bw;
+		int height = Math.max(38, 26 + wrap(hint, textW).size() * 10);
+		card(g, x, y, w, height, SURFACE, BORDER);
+		g.text(font, Component.translatable("screen.noobs_container_searcher.support_title").withStyle(ChatFormatting.BOLD), x + 14, y + 8, TEXT_PRIMARY);
+		wrapped(g, hint, x + 14, y + 21, textW, TEXT_MUTED);
+		int buttonY = y + (height - 20) / 2;
+		boolean hover = hovered(bx, buttonY, bw, 20);
+		card(g, bx, buttonY, bw, 20, hover ? SURFACE_HI : SURFACE, hover ? DISCORD_HOVER : BORDER_HI);
+		g.icon("icon_discord", bx + 6, buttonY + 2, 16);
+		g.text(font, label, bx + 26, buttonY + 6, hover ? TEXT_PRIMARY : TEXT_SECONDARY);
+		hit(bx, buttonY, bw, 20, this::openDiscord);
+		return height;
 	}
 
 	private record ServerSummary(String key, String name, boolean multiplayer, boolean current, int containers, int items, long bytes) { }
@@ -1948,12 +1999,14 @@ public final class ContainerSearchScreen extends CompatScreen {
 		loadServerSummaries();
 	}
 
-	private void renderDurationCard(Gfx g, int x, int y, int w) {
-		card(g, x, y, w, 52, SURFACE, BORDER);
+	private int renderDurationCard(Gfx g, int x, int y, int w) {
+		String hint = Component.translatable("screen.noobs_container_searcher.settings_duration_hint").getString();
+		int extra = (wrap(hint, w - 28).size() - 1) * 10;
+		card(g, x, y, w, 52 + extra, SURFACE, BORDER);
 		g.text(font, Component.translatable("screen.noobs_container_searcher.settings_duration_title").withStyle(ChatFormatting.BOLD), x + 14, y + 7, TEXT_PRIMARY);
-		g.text(font, trim(Component.translatable("screen.noobs_container_searcher.settings_duration_hint").getString(), w - 28), x + 14, y + 18, TEXT_MUTED);
+		wrapped(g, hint, x + 14, y + 18, w - 28, TEXT_MUTED);
 
-		int rowY = y + 30;
+		int rowY = y + 30 + extra;
 		int pillW = font.width(durationText(MAX_DURATION_SECONDS)) + 14;
 		durationSliderX = x + 14;
 		durationSliderWidth = Math.max(40, w - 28 - pillW - 8);
@@ -1972,6 +2025,7 @@ public final class ContainerSearchScreen extends CompatScreen {
 		});
 		numberPill(g, durationSliderX + durationSliderWidth + 8, rowY, pillW, NumberEdit.DURATION,
 			durationText(ModSettings.highlightSeconds()), Integer.toString(ModSettings.highlightSeconds()));
+		return 52 + extra;
 	}
 
 	private static String durationText(int seconds) {
@@ -2017,16 +2071,45 @@ public final class ContainerSearchScreen extends CompatScreen {
 		focusBox(null);
 	}
 
-	private void toggleCard(Gfx g, int bx, int y, int cw, String titleKey, String hintKey, boolean on, Runnable action) {
-		card(g, bx, y, cw, 38, SURFACE, BORDER);
+	private int toggleHeight(String hintKey, int cw) {
+		return 28 + wrap(Component.translatable(hintKey).getString(), cw - 72).size() * 10;
+	}
+
+	private void toggleCard(Gfx g, int bx, int y, int cw, int h, String titleKey, String hintKey, boolean on, Runnable action) {
+		card(g, bx, y, cw, h, SURFACE, BORDER);
 		g.text(font, Component.translatable(titleKey).withStyle(ChatFormatting.BOLD), bx + 14, y + 8, TEXT_PRIMARY);
-		g.text(font, trim(Component.translatable(hintKey).getString(), cw - 28 - 44), bx + 14, y + 21, TEXT_MUTED);
+		wrapped(g, Component.translatable(hintKey).getString(), bx + 14, y + 21, cw - 72, TEXT_MUTED);
 		int tx = bx + cw - 14 - 30;
-		int ty = y + 11;
+		int ty = y + (h - 16) / 2;
 		boolean hover = hovered(tx, ty, 30, 16);
 		rfill(g, tx, ty, 30, 16, on ? (hover ? ACCENT_HOVER : ACCENT) : (hover ? BORDER_HI : BORDER), 1);
 		rfill(g, on ? tx + 16 : tx + 2, ty + 2, 12, 12, TEXT_PRIMARY, 1);
 		hit(tx, ty, 30, 16, action);
+	}
+
+	private List<String> wrap(String text, int maxWidth) {
+		List<String> lines = new ArrayList<>();
+		String line = "";
+		for (String word : text.split(" ")) {
+			String next = line.isEmpty() ? word : line + " " + word;
+			if (!line.isEmpty() && font.width(next) > maxWidth) {
+				lines.add(line);
+				line = word;
+			} else {
+				line = next;
+			}
+		}
+		lines.add(line);
+		return lines;
+	}
+
+	// returns the y below the last line
+	private int wrapped(Gfx g, String text, int x, int y, int maxWidth, int color) {
+		for (String line : wrap(text, maxWidth)) {
+			g.text(font, trim(line, maxWidth), x, y, color);
+			y += 10;
+		}
+		return y;
 	}
 
 	private void caption(Gfx g, String key, int x, int y) {
